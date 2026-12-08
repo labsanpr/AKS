@@ -3,5 +3,5 @@
 **Студент:** Буянов С.А. **Группа:** 6132-010402D.
 
 Ссылки на практические задания (ветки):
-- [JakartaEE][]
+- JakartaEE
 - [Spring](https://github.com/labsanpr/AKS/tree/LR2)
