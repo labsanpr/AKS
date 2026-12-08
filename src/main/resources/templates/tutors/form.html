@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Форма репетитора</title></head>
+<body>
+<h1 th:text="${tutor.id == null} ? 'Новый репетитор' : 'Редактирование репетитора'"></h1>
+<form th:action="@{/tutors/save}" th:object="${tutor}" method="post">
+    <input type="hidden" th:field="*{id}"/>
+    <p>ФИО: <input type="text" th:field="*{fullName}" required/></p>
+    <p>Предмет: <input type="text" th:field="*{subject}" required/></p>
+    <p>Ставка в час: <input type="number" step="0.01" th:field="*{hourlyRate}" required/></p>
+    <p>Стаж (лет): <input type="number" th:field="*{experienceYears}" required/></p>
+    <button type="submit">Сохранить</button>
+    <a href="/tutors">Отмена</a>
+</form>
+</body>
+</html>
