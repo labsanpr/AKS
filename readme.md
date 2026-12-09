@@ -1,120 +1,87 @@
 # Архитектура корпоративных систем
-## Практическая работа №3 - REST API
 
-**Студент:** Буянов С.А **Группа:** 6132-010402D
+## Практическая работа №4 - JMS
 
-Продолжение предыдущей лабораторной на Spring MVC. Проект содержит исходный код на Java 21, Maven-конфигурацию, SQL для PostgreSQL, REST API и XSLT-представление.
-
-## 1. Выбор технологии
-
-Выбран **Spring REST**. REST-контроллеры используют бизнес-сервисы предыдущей работы, а маршруты API размещены под `/api`. Серверные страницы Thymeleaf по-прежнему доступны по `/students` и `/tutors`. Настройка XML выполняется в общем HTTP-конвертере, поэтому контроллеры возвращают Java-объекты для обоих форматов.
+**Студент:** Буянов С.А.  **Группа:** 6132-010402D
 
 
-## 2. Модель и слои
+### Используемые технологии
 
-| Слой | Реализация |
-| --- | --- |
-| Данные | JPA-сущности `Student` и `Tutor`, репозитории Spring Data JPA, Hibernate и PostgreSQL. |
-| Бизнес-логика | `StudentService` и `TutorService` выполняют CRUD, проверяют наличие записей и управляют транзакциями. |
-| Представление | REST-контроллеры, DTO для JSON и XML, Thymeleaf и XSLT. |
+ЛР4 продолжает приложение из ЛР3. Для запуска используется Java 21 и Maven.
 
-Один репетитор может вести нескольких учеников. Связь со стороны ученика необязательна. В запросе ученика достаточно передать `tutorId`. Ответ репетитора содержит массив `studentIds` в JSON и элементы `<studentIds><studentId>…</studentId></studentIds>` в XML. При удалении репетитора его ученики остаются в базе, а их связь с ним снимается
+Итог:
 
-## 3. Контракт REST API
+| Технология или инструмент                              | Для чего используется                                                                                                                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spring Boot, Jakarta JMS и встроенный ActiveMQ Artemis | Приложение публикует событие об изменении в JMS. Artemis доставляет его двум обработчикам - для журнала и для уведомлений                                                                                             |
+| PostgreSQL и pgAdmin                                   | PostgreSQL хранит данные приложения, очередь на публикацию и журнал. В pgAdmin через Query Tool выполнена миграция `database/lr4.sql` и проверен результат SQL-запросом                                               |
+| Spring Mail и Mailpit                                  | `JavaMailSender` отправляет уведомление по SMTP. На Windows Mailpit запущен через `mailpit.exe` и принимает тестовые письма на `127.0.0.1:1025`. Письма просматриваются в браузере по адресу `http://localhost:8025`. |
+| PowerShell                                             | Задает параметры SMTP и получателя через переменные окружения перед запуском ЛР4.                                                                                                                                     |
 
-| Метод | Ученики | Репетиторы | Ответ при успехе |
-| --- | --- | --- | --- |
-| GET | `/api/students` | `/api/tutors` | `200 OK`, список |
-| GET | `/api/students/{id}` | `/api/tutors/{id}` | `200 OK`, одна запись |
-| POST | `/api/students` | `/api/tutors` | `201 Created`, запись и заголовок `Location` |
-| PUT | `/api/students/{id}` | `/api/tutors/{id}` | `200 OK`, обновлённая запись |
-| DELETE | `/api/students/{id}` | `/api/tutors/{id}` | `204 No Content` |
+| Задание                | Реализация                                                                                                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Таблица журнала     | `change_log` хранит ID и время события, операцию, тип и ID сущности, снимки строки до и после изменения в JSONB.                                                                                                                          |
+| 2. Объекты JMS         | Spring Boot создает Jakarta JMS ConnectionFactory. `ChangeMessaging` настраивает во встроенном сервере ActiveMQ Artemis топик `tutoring.changes` с адресом MULTICAST и постоянными очередями подписок `tutoring.audit` и `tutoring.mail`. |
+| 3. Отправка            | Триггеры PostgreSQL добавляют события по таблицам `students` и `tutors` в `change_outbox`. `OutboxPublisher` публикует зафиксированные события через `JmsTemplate`.                                                                       |
+| 4. Журналирование      | Spring MDP `AuditListener` проверяет сообщение через `ChangeEventReader` и пишет в `change_log`.                                                                                                                                          |
+| 5. Условие уведомления | Письмо отправляется только при событии `INSERT` для `Student`.                                                                                                                                                                            |
+| 6. Уведомления         | Spring MDP `MailListener` проверяет сообщение и условие, затем отправляет письмо через `JavaMailSender`.                                                                                                                                  |
 
-- `Content-Type` определяет формат тела запроса для POST и PUT. Поддерживаются `application/json` и `application/xml`.
-- `Accept` определяет формат ответа независимо от формата запроса. Для выбора XML через адресную строку используйте `?format=xml`.
-- PUT заменяет поля записи. Обязательные поля передаются заново. Пропущенные необязательные поля `targetExam` и `tutorId` обнуляются. Идентификатор записи берётся из URL.
-- Для ученика обязательны `fullName` и положительный `grade`. Для репетитора обязательны `fullName`, `subject`, неотрицательные `hourlyRate` (до двух знаков после запятой) и `experienceYears`.
-- Для отсутствующей записи или ссылки на отсутствующего репетитора возвращается `404`. Некорректное тело или поле даёт `400`. Несогласованный формат ответа даёт `406`, неподдерживаемый тип тела запроса - `415`.
+### Доставка и формат
 
-JSON-списки имеют вид `{"students":[…]}` и `{"tutors":[…]}`. XML-списки используют корневые элементы `<students>` и `<tutors>` с дочерними `<student>` и `<tutor>`.
+Обе подписки получают копию события. Триггеры ловят изменения из REST, веб-форм и SQL, включая снятие связи с репетитором. UPDATE с прежними значениями события не создает. Событие и изменение строки сохраняются одной транзакцией PostgreSQL. Из таблицы `change_outbox` событие удаляется после публикации
 
-## 4–5. XSLT и инструкция в XML
+Тело JMS `TextMessage` содержит JSON. Заголовок `JMSType` равен `TutoringChange.v1`
 
-Шаблон XSLT 1.0 находится в `src/main/resources/static/xsl/tutoring.xsl` и доступен по `/xsl/tutoring.xsl`. Он преобразует оба списка и обе карточки в HTML. Из списка можно открыть карточку, из карточки ученика - карточку репетитора, из карточки репетитора - карточки его учеников. На каждой странице есть ссылки на оба списка
-
-`XmlConfiguration` регистрирует HTTP-конвертер Jackson XML. Он записывает инструкцию обработки перед корневым элементом XML, включая XML-ответы об ошибках, сформированные REST-контроллерами.
-
-```xml
-<?xml-stylesheet type="text/xsl" href="/xsl/tutoring.xsl"?>
-<student><id>1</id><fullName>Дмитрий Петров</fullName><grade>11</grade><targetExam>ЕГЭ</targetExam><tutorId>1</tutorId></student>
+```json
+{
+  "version": 1,
+  "eventId": 15,
+  "occurredAt": "2026-12-09T13:00:00+00:00",
+  "operation": "INSERT",
+  "entityType": "Student",
+  "entityId": 8,
+  "oldValues": null,
+  "newValues": {
+    "id": 8,
+    "full_name": "Вера Орлова",
+    "grade": 11,
+    "target_exam": "ЕГЭ",
+    "tutor_id": null
+  }
+}
 ```
 
-| Адрес                                           | Представление                                                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `http://localhost:8080/api/students?format=xml` | XML с инструкцией `xml-stylesheet`. Браузер со встроенной поддержкой XSLT применит шаблон                     |
-| `http://localhost:8080/browse/students`         | HTML, полученный преобразованием того же XML на сервере. Работает и в браузерах без встроенной поддержки XSLT |
-| `http://localhost:8080/browse/tutors`           | HTML-список репетиторов из того же XSL-шаблона                                                                |
+При удалении `newValues` равен `null`, при обновлении заполнены оба снимка. MDP проверяют вид сообщения, версию, операцию, сущность, идентификаторы, время и снимки данных. После пяти неудачных попыток доставки Artemis переводит сообщение в `tutoring.dead`. Повторная доставка не дублирует строки журнала благодаря первичному ключу `event_id`. Таблица `change_mail_sent` хранит отметки об успешной отправке. Если приложение прервется между приемом письма сервером SMTP и записью отметки в PostgreSQL, письмо может прийти повторно
 
-Адреса в таблице рассчитаны на запуск с корневым контекстом по умолчанию
+### Демонстрация
 
+#### Проверка журнала в pgAdmin
 
-## Проверка и демонстрация
+1. В Query Tool базы ЛР3 выполнен скрипт `database/lr4.sql`. PostgreSQL вернул `COMMIT`.
+2. В веб-интерфейсе по адресу `http://localhost:8080/students` добавлен тестовый ученик Иванов Иван, класс 11, целевой экзамен - ЕГЭ.
+3. В pgAdmin выполнен запрос к журналу:
 
-Примеры ниже используют синтаксис PowerShel
-```Powershell
-# Получить список учеников в JSON
-curl.exe -i -H "Accept: application/json" "http://localhost:8080/api/students"
-
-# Получить список учеников в XML
-curl.exe -i "http://localhost:8080/api/students?format=xml"
-
-# Создать репетитора из XML и получить запись в JSON
-$tutorBody = @'
-<tutor>
-  <fullName>Анна Власова</fullName>
-  <subject>Математика</subject>
-  <hourlyRate>1500.00</hourlyRate>
-  <experienceYears>5</experienceYears>
-</tutor>
-'@
-
-curl.exe -i -X POST "http://localhost:8080/api/tutors" `
-  -H "Content-Type: application/xml" `
-  -H "Accept: application/json" `
-  --data-binary $tutorBody
-
-# Создать ученика из JSON и получить запись в XML
-$studentBody = '{"fullName":"Вера Орлова","grade":11,"targetExam":"ЕГЭ"}'
-
-curl.exe -i -X POST "http://localhost:8080/api/students" `
-  -H "Content-Type: application/json" `
-  -H "Accept: application/xml" `
-  --data-binary $studentBody
+```sql
+SELECT event_id, operation, entity_type, entity_id, new_values
+FROM change_log
+ORDER BY event_id DESC
+LIMIT 5;
 ```
 
-Для PUT и DELETE
-```Powershell
-$studentUrl = "http://localhost:8080/api/students/5"
+В результате появилась строка с операцией `INSERT`, типом сущности `Student` и ID ученика `7`. В `new_values` отобразились имя, класс и целевой экзамен.
 
-$updatedStudentBody = @'
-<student>
-  <fullName>Вера Орлова</fullName>
-  <grade>11</grade>
-  <targetExam>ЕГЭ</targetExam>
-</student>
-'@
+![Операция INSERT](docs/screenshots/db.png)
 
-curl.exe -i -X PUT $studentUrl `
-  -H "Content-Type: application/xml" `
-  -H "Accept: application/json" `
-  --data-binary $updatedStudentBody
+После изменения и удаления данных тестового ученика появились соответствующие строки.
+![Операция INSERT, UPDATE и DELETE в pgAdmin](docs/screenshots/db2.png)
 
-curl.exe -i -X DELETE $studentUrl
-```
-### Список учеников в HTML
-![Список учеников|449](docs/screenshots/students.png)
-### Ответ API в JSON
-![JSON-ответ|700](docs/screenshots/students-json.png)
+#### Проверка письма в Mailpit
 
-### Ответ API в XML с XSLT
-![XML-ответ|700](docs/screenshots/students-xml.png)
+1. На Windows запущен локальный Mailpit. Для ЛР4 в PowerShell указаны SMTP-адрес `127.0.0.1`, порт `1025`, отправитель `tutoring@example.test` и получатель `teacher@example.test`.
+2. После перезапуска ЛР4 через страницу `/students` добавлен новый тестовый ученик. Добавление ученика соответствует условию рассылки `Student + INSERT`.
+3. В веб-интерфейсе Mailpit по адресу `http://localhost:8025` получено письмо о добавлении ученика.
+
+![Mailpit](docs/screenshots/email.png)
+
+![Сообщение в Mailpit](docs/screenshots/email2.png)
