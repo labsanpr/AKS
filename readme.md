@@ -57,6 +57,23 @@ JSON-списки имеют вид `{"students":[…]}` и `{"tutors":[…]}`. 
 
 Адреса в таблице рассчитаны на запуск с корневым контекстом по умолчанию
 
+## Запуск приложения
+
+Для запуска нужны Java 21, Maven и PostgreSQL.
+
+1. Для запуска создать в pgAdmin базу `tutoring_db`.
+2. В Query Tool этой базы открыть и выполнить `database/schema.sql`, чтобы создать таблицы учеников и репетиторов. Если нужны тестовые записи, один раз выполнить `database/demo-data.sql`.
+3. Открыть PowerShell в папке проекта, где лежит `pom.xml`, и запустить приложение:
+
+```powershell
+$env:DB_PASSWORD = Read-Host "Пароль PostgreSQL"
+mvn spring-boot:run
+```
+
+По умолчанию приложение подключается к базе `tutoring_db` на `localhost:5432` под пользователем `postgres`. Если настройки отличаются, задать `DB_URL` и `DB_USER` перед запуском.
+
+Список учеников доступен по адресу `http://localhost:8080/students`, а REST API — по адресу `http://localhost:8080/api/students`.
+
 
 ## Проверка и демонстрация
 
