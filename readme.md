@@ -72,7 +72,7 @@ mvn spring-boot:run
 
 По умолчанию приложение подключается к базе `tutoring_db` на `localhost:5432` под пользователем `postgres`. Если настройки отличаются, задать `DB_URL` и `DB_USER` перед запуском.
 
-Список учеников доступен по адресу `http://localhost:8080/students`, а REST API — по адресу `http://localhost:8080/api/students`.
+Список учеников доступен по адресу `http://localhost:8080/students`, а REST API - по адресу `http://localhost:8080/api/students`.
 
 
 ## Проверка и демонстрация
