@@ -85,3 +85,14 @@ LIMIT 5;
 ![Mailpit](docs/screenshots/email.png)
 
 ![Сообщение в Mailpit](docs/screenshots/email2.png)
+
+
+### Список учеников и репетиторов в веб-интерфейсе
+
+**Список учеников (`/students`)**
+
+![Таблица учеников с классом, целью подготовки и репетитором](docs/screenshots/students3.png)
+
+**Список репетиторов (`/tutors`)**
+
+![Таблица репетиторов с предметом, стоимостью часа и стажем](docs/screenshots/tutors1.png)
