@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Репетиторы</title></head>
+<body>
+<h1>Список репетиторов</h1>
+<a th:href="@{/tutors/new}">Добавить репетитора</a> |
+<a th:href="@{/students}">Перейти к ученикам</a> |
+<a th:href="@{/browse/tutors}">Просмотр через XSLT</a>
+<table border="1" cellpadding="6" style="margin-top: 10px; border-collapse: collapse;">
+    <thead><tr><th>ID</th><th>ФИО</th><th>Предмет</th><th>Стоимость часа</th><th>Стаж</th><th>Действия</th></tr></thead>
+    <tbody>
+    <tr th:each="t : ${tutors}">
+        <td th:text="${t.id}"></td>
+        <td th:text="${t.fullName}"></td>
+        <td th:text="${t.subject}"></td>
+        <td th:text="${t.hourlyRate}"></td>
+        <td th:text="${t.experienceYears}"></td>
+        <td>
+            <a th:href="@{/tutors/edit/{id}(id=${t.id})}">Редактировать</a>
+            <form th:action="@{/tutors/delete/{id}(id=${t.id})}" method="post" style="display:inline"
+                  onsubmit="return confirm('Удалить репетитора?')">
+                <button type="submit">Удалить</button>
+            </form>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>
